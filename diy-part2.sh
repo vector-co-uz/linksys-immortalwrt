@@ -8,7 +8,7 @@ selected() {
     grep -Fxq "CONFIG_PACKAGE_$1=y" "$profile"
 }
 
-if selected luci-app-internet-detector || selected internet-detector || selected internet-detector-mod-modem-restart; then
+if selected luci-app-internet-detector || selected internet-detector; then
     git clone https://github.com/gSpotx2f/luci-app-internet-detector.git package/internet-detector
     git -C package/internet-detector checkout --detach 9841b91e434304f2121109c2d2c4fd4b17676ee1
 fi

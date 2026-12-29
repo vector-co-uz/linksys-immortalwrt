@@ -97,7 +97,6 @@ kmod-nf-reject6 \
 ip6tables-nft \
 uclient-fetch \
 curl \
-internet-detector-mod-modem-restart \
 tailscale \
 "
 
