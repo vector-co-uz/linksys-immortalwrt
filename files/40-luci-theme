@@ -1,0 +1,8 @@
+#!/bin/sh
+
+if [ -d /www/luci-static/footstrap ]; then
+    uci set luci.main.mediaurlbase='/luci-static/footstrap'
+    uci commit luci
+fi
+
+exit 0
