@@ -1,5 +1,6 @@
 .github/workflows/*.yml text eol=lf
 diy-part*.sh text eol=lf
+tailscale/Makefile text eol=lf
 files/40-luci-theme text eol=lf
 wrt1900acs.config text eol=lf
 files/99-vector-settings text eol=lf

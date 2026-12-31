@@ -32,11 +32,27 @@ jobs:
             g++-multilib gettext git libncurses-dev libssl-dev python3-setuptools \
             python3-pyelftools python3-dev rsync swig unzip zlib1g-dev file wget \
             libelf-dev libgmp-dev libmpc-dev libmpfr-dev qemu-utils genisoimage \
-            device-tree-compiler libtool intltool xsltproc zstd jq
+            device-tree-compiler libtool intltool xsltproc zstd jq qemu-user curl
           df -h .
 
       - name: Fetch ImmortalWrt sources
         run: git clone --depth 1 -b openwrt-24.10 https://github.com/immortalwrt/immortalwrt.git imwrt
+
+      - name: Verify GuNanOvO Tailscale Standard for ARMv7
+        working-directory: tailscale
+        run: |
+          revision=44c0a6feac78fcde99970df88b8784ad54f0a47b
+          sha256=9683d62b861e68d69f6b29dbd0f619535886e91cfa77f6f7f8b9ede681bd8d15
+          curl -fsSL --retry 3 -o tailscaled \
+            "https://raw.githubusercontent.com/GuNanOvO/openwrt-tailscale/$revision/arm_cortex-a9_vfpv3-d16/tailscaled"
+          echo "$sha256  tailscaled" | sha256sum -c -
+          chmod +x tailscaled
+          readelf -h tailscaled | grep -E 'Machine: +ARM$'
+          version=$(sed -n 's/^PKG_VERSION:=//p' Makefile)
+          test -n "$version"
+          qemu-arm -cpu cortex-a9 -0 tailscale ./tailscaled version | tee version.log
+          grep -Fx "$version" version.log
+          echo "TAILSCALE_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Prepare and install feeds
         working-directory: imwrt
@@ -46,15 +62,17 @@ jobs:
 
       - name: Add external packages
         working-directory: imwrt
-        run: bash ../diy-part2.sh
+        run: |
+          cp ../wrt1900acs.config .config
+          bash ../diy-part2.sh
 
       - name: Configure and verify WRT1900ACS
         working-directory: imwrt
         run: |
-          cp ../wrt1900acs.config .config
           bash ../diy-part3.sh
+          cp .config ../requested.config
           make defconfig
-          missing=$(grep '=y$' ../wrt1900acs.config | grep -Fvx -f .config || true)
+          missing=$(grep '=y$' ../requested.config | grep -Fvx -f .config || true)
           if [[ -n "$missing" ]]; then
             echo "Missing configuration options:"
             echo "$missing"
@@ -63,7 +81,7 @@ jobs:
           if grep -E '^CONFIG_TARGET_(MULTI_PROFILE|ROOTFS_INITRAMFS)=y$' .config; then
             exit 1
           fi
-          sed -n 's/^# \(CONFIG_PACKAGE_.*\) is not set$/\1=y/p' ../wrt1900acs.config > ../excluded
+          sed -n 's/^# \(CONFIG_PACKAGE_.*\) is not set$/\1=y/p' ../requested.config > ../excluded
           if grep -Fx -f ../excluded .config; then
             echo "Excluded packages selected by dependencies"
             exit 1
@@ -77,9 +95,12 @@ jobs:
 
       - name: Verify and collect images
         run: |
+          cmp tailscale/tailscaled imwrt/build_dir/target-*/root-mvebu/usr/sbin/tailscaled
           mkdir release
           out="$PWD/release"
           cd imwrt/bin/targets/mvebu/cortexa9
+          grep -Fx "tailscale - $TAILSCALE_VERSION-r1" *.manifest
+          grep '^luci-app-tailscale-community - ' *.manifest
           for suffix in factory.img sysupgrade.bin; do
             images=( *-linksys_wrt1900acs-squashfs-"$suffix" )
             [[ ${#images[@]} == 1 && -s "${images[0]}" ]]
