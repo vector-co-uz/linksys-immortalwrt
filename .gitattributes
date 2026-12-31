@@ -2,6 +2,8 @@
 diy-part*.sh text eol=lf
 tailscale/Makefile text eol=lf
 files/40-luci-theme text eol=lf
+files/98-tailscale-feed text eol=lf
+files/openwrt-tailscale.pub text eol=lf
 wrt1900acs.config text eol=lf
 files/99-vector-settings text eol=lf
 files/etc/profile.d/*.sh text eol=lf

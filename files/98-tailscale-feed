@@ -1,0 +1,16 @@
+#!/bin/sh
+
+feeds=/etc/opkg/customfeeds.conf
+arch="$(opkg print-architecture | awk '
+    $1 == "arch" && NF == 3 && $2 != "all" && $2 != "noarch" && $3 ~ /^[0-9]+$/ {
+        if (!name || $3 + 0 >= priority) { name = $2; priority = $3 + 0 }
+    }
+    END { print name }
+')"
+[ -n "$arch" ] || exit 1
+
+# Preserve an existing feed, including one restored by sysupgrade.
+if ! grep -Eq '^[[:space:]]*src(/gz)?[[:space:]]+openwrt-tailscale[[:space:]]' "$feeds" 2>/dev/null; then
+    printf '\nsrc/gz openwrt-tailscale https://gunanovo.github.io/openwrt-tailscale/%s\n' "$arch" >> "$feeds" || exit 1
+fi
+exit 0
